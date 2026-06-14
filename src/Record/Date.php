@@ -57,7 +57,7 @@ class Date extends \Gedcom\Record
      */
     public function getMonth()
     {
-        $record = explode(' ', $this->date);
+        $record = explode(' ', $this->dateForExtraction());
         if ($this->isPrefix($record[0])) {
             unset($record[0]);
         }
@@ -77,11 +77,12 @@ class Date extends \Gedcom\Record
      */
     public function getYear()
     {
-        if (empty($this->date)) {
+        $date = $this->dateForExtraction();
+        if ($date === '') {
             return 0;
         }
 
-        $record = explode(' ', $this->date);
+        $record = explode(' ', $date);
         if ($this->isPrefix($record[0])) {
             unset($record[0]);
         }
@@ -96,7 +97,7 @@ class Date extends \Gedcom\Record
      */
     public function getDay()
     {
-        $record = explode(' ', $this->date);
+        $record = explode(' ', $this->dateForExtraction());
         if (isset($record[0]) && $record[0] !== '') {
             if ($this->isPrefix($record[0])) {
                 unset($record[0]);
@@ -110,6 +111,29 @@ class Date extends \Gedcom\Record
         }
 
         return null;
+    }
+
+    /**
+     * The date string used for component extraction (year/month/day), with the parts that
+     * displace the positional reads removed. {@see self::getDate()} still returns the untouched
+     * verbatim payload — only this extraction view is cleaned.
+     *
+     * Two GEDCOM 5.5.1 forms otherwise misparse:
+     *   - a DATE_CALENDAR_ESCAPE (`@#DJULIAN@`, `@#DFRENCH R@`, ...) is the leading token, so the
+     *     day read (reset()) returns the escape and the day is dropped. Removing it lets the
+     *     day/month/year fall in their slots. The escaped calendar is not interpreted, so a
+     *     non-Gregorian month still yields no month (the year stays the native one).
+     *   - a trailing DATE_PHRASE parenthetical (`INT 1690 (2 days after Easter)`, or a bare
+     *     `(blessed in 1690)`) lands in end(), so the year reads as 0. Removing it lets the INT
+     *     date's year be read; a bare phrase then correctly yields no date.
+     */
+    private function dateForExtraction(): string
+    {
+        $date = (string) $this->date;
+        $date = (string) preg_replace('/^@#D[^@]*@\s*/', '', $date);
+        $date = (string) preg_replace('/\s*\([^()]*\)\s*$/', '', $date);
+
+        return trim($date);
     }
 
     /**
